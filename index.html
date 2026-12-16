@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#6D28D9">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CompraMorada">
+    <title>CompraMorada - Mi Calculadora de Compras</title>
+    
+    <!-- Fuente Inter de Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#F5F3FF',
+                            100: '#EDE9FE',
+                            200: '#DDD6FE',
+                            300: '#C4B5FD',
+                            400: '#A78BFA',
+                            500: '#8B5CF6',
+                            600: '#7C3AED',
+                            700: '#6D28D9',
+                            800: '#5B21B6',
+                            900: '#4C1D95',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js para gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Estilos base y scrollbar personalizada en tonos morados */
+        body {
+            background-color: #F5F3FF;
+            color: #1E1B4B;
+            -webkit-tap-highlight-color: transparent;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F5F3FF;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #C4B5FD;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #7C3AED;
+        }
+        /* Animaciones suaves */
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Ocultar flechas en inputs numéricos en algunos navegadores */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            opacity: 0.6;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- ========================================================= -->
+    <!-- PANTALLA DE CARGA INICIAL                                 -->
+    <!-- ========================================================= -->
+    <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-brand-900 text-white transition-opacity duration-300">
+        <div class="w-16 h-16 rounded-2xl bg-brand-600 flex items-center justify-center shadow-xl mb-4 animate-bounce">
+            <i data-lucide="shopping-bag" class="w-8 h-8 text-white"></i>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight">CompraMorada</h1>
+        <p class="text-brand-200 text-sm mt-1">Cargando tu espacio...</p>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- PANTALLA DE AUTENTICACIÓN (LOGIN / REGISTRO)              -->
+    <!-- ========================================================= -->
+    <div id="auth-view" class="hidden min-h-screen w-full flex items-center justify-center p-4 bg-gradient-to-br from-brand-900 via-brand-700 to-brand-500">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden fade-in">
+            <!-- Cabecera del formulario -->
+            <div class="bg-brand-50 px-8 pt-8 pb-6 text-center border-b border-brand-100">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-brand-900 to-brand-600 flex items-center justify-center shadow-lg mb-3">
+                    <i data-lucide="shopping-bag" class="w-7 h-7 text-white"></i>
+                </div>
+                <h1 class="text-2xl font-extrabold text-brand-900 tracking-tight">CompraMorada</h1>
+                <p class="text-sm text-brand-700/80 mt-1">Calcula, guarda y compara tus compras desde cualquier dispositivo</p>
+            </div>
+
+            <!-- Pestañas Iniciar Sesión / Crear Cuenta -->
+            <div class="flex border-b border-brand-100 bg-white">
+                <button id="tab-login" onclick="switchAuthTab('login')" class="flex-1 py-3.5 text-sm font-semibold text-brand-700 border-b-2 border-brand-600 transition-colors">
+                    Iniciar Sesión
+                </button>
+                <button id="tab-register" onclick="switchAuthTab('register')" class="flex-1 py-3.5 text-sm font-semibold text-gray-400 border-b-2 border-transparent hover:text-brand-600 transition-colors">
+                    Crear Cuenta
+                </button>
+            </div>
+
+            <!-- Formulario -->
+            <form id="auth-form" class="p-8 space-y-4">
+                <div id="auth-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                    <span id="auth-error-msg"></span>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-brand-900 uppercase tracking-wider mb-1.5">Correo electrónico</label>
+                    <div class="relative">
+                        <i data-lucide="mail" class="w-4 h-4 text-brand-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="email" id="auth-email" required placeholder="tu@correo.com"
+                            class="w-full pl-10 pr-4 py-3 rounded-xl border border-brand-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-200 outline-none text-sm transition-all">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-brand-900 uppercase tracking-wider mb-1.5">Contraseña</label>
+                    <div class="relative">
+                        <i data-lucide="lock" class="w-4 h-4 text-brand-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="password" id="auth-password" required minlength="6" placeholder="Mínimo 6 caracteres"
+                            class="w-full pl-10 pr-4 py-3 rounded-xl border border-brand-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-200 outline-none text-sm transition-all">
+                    </div>
+                </div>
+
+                <button type="submit" id="auth-submit-btn"
+                    class="w-full py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-brand-600/30 transition-all flex items-center justify-center gap-2">
+                    <span id="auth-submit-text">Entrar a mi cuenta</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+
+                <div class="relative py-2">
+                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-gray-200"></div></div>
+                    <div class="relative flex justify-center text-xs"><span class="bg-white px-3 text-gray-400">o si prefieres probar rápido</span></div>
+                </div>
+
+                <button type="button" onclick="loginAsGuest()"
+                    class="w-full py-3 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-800 font-semibold text-sm border border-brand-200 transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-brand-600"></i>
+                    <span>Entrar como Invitado</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- APLICACIÓN PRINCIPAL (DASHBOARD RESPONSIVO)               -->
+    <!-- ========================================================= -->
+    <div id="app-view" class="hidden min-h-screen flex flex-col md:flex-row">
+        
+        <!-- BARRA LATERAL (ESCRITORIO) -->
+        <aside class="hidden md:flex md:flex-col w-64 bg-brand-900 text-white shrink-0 sticky top-0 h-screen shadow-xl z-20">
+            <div class="p-6 flex items-center gap-3 border-b border-brand-800">
+                <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center shadow-md">
+                    <i data-lucide="shopping-bag" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight">CompraMorada</h1>
+                    <p class="text-[11px] text-brand-300">Calculadora & Historial</p>
+                </div>
+            </div>
+
+            <nav class="flex-1 p-4 space-y-1.5">
+                <button onclick="navigateTo('calculator')" data-nav="calculator" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all bg-brand-600 text-white shadow-md">
+                    <i data-lucide="calculator" class="w-5 h-5"></i>
+                    <span>Calculadora</span>
+                </button>
+                <button onclick="navigateTo('history')" data-nav="history" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-brand-200 hover:bg-brand-800 hover:text-white">
+                    <i data-lucide="history" class="w-5 h-5"></i>
+                    <span>Historial</span>
+                    <span id="badge-history-desktop" class="ml-auto text-xs bg-brand-800 text-brand-200 px-2 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="navigateTo('compare')" data-nav="compare" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-brand-200 hover:bg-brand-800 hover:text-white">
+                    <i data-lucide="git-compare" class="w-5 h-5"></i>
+                    <span>Comparar</span>
+                </button>
+                <button onclick="navigateTo('stats')" data-nav="stats" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-brand-200 hover:bg-brand-800 hover:text-white">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                    <span>Gráficos</span>
+                </button>
+            </nav>
+
+            <!-- Perfil de usuario y cerrar sesión -->
+            <div class="p-4 border-t border-brand-800 bg-brand-950/30">
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="w-9 h-9 rounded-full bg-brand-700 flex items-center justify-center text-xs font-bold uppercase" id="user-avatar-desktop">U</div>
+                    <div class="overflow-hidden">
+                        <p class="text-xs font-semibold truncate" id="user-email-desktop">usuario@correo.com</p>
+                        <p class="text-[10px] text-brand-300 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> Conectado a la nube
+                        </p>
+                    </div>
+                </div>
+                <button onclick="handleLogout()" class="w-full py-2 px-3 rounded-xl bg-brand-800 hover:bg-red-600/90 text-brand-100 hover:text-white text-xs font-medium transition-colors flex items-center justify-center gap-2">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    <span>Cerrar sesión</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- CABECERA MÓVIL -->
+        <header class="md:hidden sticky top-0 z-20 bg-brand-900 text-white px-4 py-3 flex items-center justify-between shadow-md">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center">
+                    <i data-lucide="shopping-bag" class="w-4 h-4 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base leading-none">CompraMorada</h1>
+                    <p class="text-[11px] text-brand-200 truncate max-w-[160px]" id="user-email-mobile">usuario</p>
+                </div>
+            </div>
+            <button onclick="handleLogout()" class="p-2 rounded-xl bg-brand-800 hover:bg-brand-700 text-brand-100 text-xs flex items-center gap-1.5" title="Cerrar sesión">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+                <span>Salir</span>
+            </button>
+        </header>
+
+        <!-- CONTENIDO PRINCIPAL -->
+        <main class="flex-1 p-4 md:p-8 pb-24 md:pb-8 max-w-5xl w-full mx-auto">
+
+            <!-- ===================================================== -->
+            <!-- SECCIÓN 1: CALCULADORA DE COMPRAS                     -->
+            <!-- ===================================================== -->
+            <section id="section-calculator" class="app-section space-y-6 fade-in">
+                <!-- Encabezado y Total Destacado -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-extrabold text-brand-900">Nueva Compra</h2>
+                        <p class="text-sm text-gray-500">Agrega tus productos y calcula el total al instante</p>
+                    </div>
+                    <button onclick="loadExamplePurchase()" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-brand-100 hover:bg-brand-200 text-brand-800 text-xs font-semibold transition-colors flex items-center gap-2">
+                        <i data-lucide="wand-2" class="w-4 h-4 text-brand-600"></i>
+                        <span>Cargar ejemplo ($10.52)</span>
+                    </button>
+                </div>
+
+                <!-- Tarjeta de Total Flotante / Destacada -->
+                <div class="bg-gradient-to-r from-brand-900 via-brand-700 to-brand-600 rounded-3xl p-6 text-white shadow-xl shadow-brand-700/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <p class="text-brand-200 text-xs font-semibold uppercase tracking-wider">Total de la compra</p>
+                        <div class="text-4xl sm:text-5xl font-extrabold tracking-tight mt-1" id="calc-total-display">$0.00</div>
+                        <p class="text-brand-200 text-xs mt-1" id="calc-items-count">0 productos agregados</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="clearCalculator()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-colors flex items-center gap-2">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            <span>Limpiar</span>
+                        </button>
+                        <button onclick="savePurchase()" id="btn-save-purchase" class="px-6 py-2.5 rounded-xl bg-white text-brand-900 hover:bg-brand-50 active:scale-95 text-sm font-bold shadow-md transition-all flex items-center gap-2">
+                            <i data-lucide="save" class="w-4 h-4 text-brand-600"></i>
+                            <span>Guardar Compra</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Datos de la compra (Tienda y Fecha) -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-brand-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-brand-900 mb-1.5">Nombre de la compra o tienda (opcional)</label>
+                        <div class="relative">
+                            <i data-lucide="store" class="w-4 h-4 text-brand-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="purchase-title" placeholder="Ej. Supermercado, Compra semanal..."
+                                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-brand-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none text-sm">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-brand-900 mb-1.5">Fecha de la compra</label>
+                        <div class="relative">
+                            <i data-lucide="calendar" class="w-4 h-4 text-brand-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="date" id="purchase-date"
+                                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-brand-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none text-sm">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Formulario para agregar producto -->
+                <form id="add-item-form" class="bg-white rounded-2xl p-5 shadow-sm border border-brand-100 space-y-4">
+                    <h3 class="text-sm font-bold text-brand-900 flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-brand-600"></i>
+                        Agregar Producto
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <div class="sm:col-span-4">
+                            <label class="block text-xs font-medium text-gray-600 mb-1">Producto</label>
+                            <input type="text" id="item-name" required placeholder="Ej. Atún, Harina..."
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-brand-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none text-sm">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3 sm:col-span-5">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">Cantidad</label>
+                                <input type="number" id="item-qty" required min="0.01" step="any" value="1"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-brand-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">Unidad</label>
+                                <select id="item-unit" class="w-full px-3 py-2.5 rounded-xl border border-brand-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none text-sm bg-white">
+                                    <option value="unidades">unidades</option>
+                                    <option value="latas">latas</option>
+                                    <option value="paquetes">paquetes</option>
+                                    <option value="kg">kg</option>
+                                    <option value="g">g</option>
+                                    <option value="litros">litros</option>
+                                    <option value="ml">ml</option>
+                                    <option value="bolsas">bolsas</option>
+                                    <option value="cajas">cajas</option>
+                                    <option value="botellas">botellas</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="sm:col-span-3">
+                            <label class="block text-xs font-medium text-gray-600 mb-1">Precio unitario ($)</label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm font-semibold">$</span>
+                                <input type="number" id="item-price" required min="0" step="0.01" placeholder="0.00"
+                                    class="w-full pl-8 pr-3.5 py-2.5 rounded-xl border border-brand-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none text-sm">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between pt-1">
+                        <p class="text-xs text-gray-500">Subtotal previo: <strong class="text-brand-700" id="item-preview-subtotal">$0.00</strong></p>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-sm font-semibold shadow-md shadow-brand-600/20 transition-all flex items-center gap-2">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Agregar</span>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Lista de productos agregados -->
+                <div class="bg-white rounded-2xl shadow-sm border border-brand-100 overflow-hidden">
+                    <div class="px-5 py-4 border-b border-brand-100 flex items-center justify-between bg-brand-50/50">
+                        <h3 class="text-sm font-bold text-brand-900">Lista de Productos</h3>
+                        <span class="text-xs text-brand-600 font-medium">Toca cantidad o precio para editar</span>
+                    </div>
+                    <div id="calc-items-list" class="divide-y divide-brand-100">
+                        <!-- Renderizado dinámico -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================================================== -->
+            <!-- SECCIÓN 2: HISTORIAL DE COMPRAS                       -->
+            <!-- ===================================================== -->
+            <section id="section-history" class="app-section hidden space-y-6 fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-2xl font-extrabold text-brand-900">Historial de Compras</h2>
+                        <p class="text-sm text-gray-500">Consulta el detalle de todas tus compras guardadas</p>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <i data-lucide="search" class="w-4 h-4 text-brand-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="history-search" oninput="renderHistory()" placeholder="Buscar tienda o producto..."
+                            class="w-full pl-10 pr-4 py-2 rounded-xl border border-brand-200 bg-white focus:border-brand-600 outline-none text-sm">
+                    </div>
+                </div>
+
+                <div id="history-list" class="space-y-4">
+                    <!-- Renderizado dinámico -->
+                </div>
+            </section>
+
+            <!-- ===================================================== -->
+            <!-- SECCIÓN 3: COMPARADOR DE COMPRAS                      -->
+            <!-- ===================================================== -->
+            <section id="section-compare" class="app-section hidden space-y-6 fade-in">
+                <div>
+                    <h2 class="text-2xl font-extrabold text-brand-900">Comparador de Compras</h2>
+                    <p class="text-sm text-gray-500">Compara dos compras lado a lado y descubre qué subió o bajó de precio</p>
+                </div>
+
+                <!-- Selectores Compra A y Compra B -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-brand-100 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-brand-700 uppercase tracking-wider mb-1.5">Compra A (Base / Anterior)</label>
+                        <select id="compare-select-a" onchange="renderComparison()" class="w-full px-4 py-3 rounded-xl border border-brand-200 focus:border-brand-600 outline-none text-sm bg-brand-50/40 font-medium">
+                            <option value="">Selecciona una compra...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-brand-700 uppercase tracking-wider mb-1.5">Compra B (Comparar / Reciente)</label>
+                        <select id="compare-select-b" onchange="renderComparison()" class="w-full px-4 py-3 rounded-xl border border-brand-200 focus:border-brand-600 outline-none text-sm bg-brand-50/40 font-medium">
+                            <option value="">Selecciona una compra...</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Resultados de la comparación -->
+                <div id="compare-results" class="space-y-6">
+                    <!-- Renderizado dinámico -->
+                </div>
+            </section>
+
+            <!-- ===================================================== -->
+            <!-- SECCIÓN 4: GRÁFICOS Y ESTADÍSTICAS                    -->
+            <!-- ===================================================== -->
+            <section id="section-stats" class="app-section hidden space-y-6 fade-in">
+                <div>
+                    <h2 class="text-2xl font-extrabold text-brand-900">Gráficos y Estadísticas</h2>
+                    <p class="text-sm text-gray-500">Visualiza tus hábitos de gasto y la evolución de precios</p>
+                </div>
+
+                <!-- Tarjetas de resumen -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-brand-100">
+                        <div class="w-9 h-9 rounded-xl bg-brand-100 text-brand-600 flex items-center justify-center mb-2">
+                            <i data-lucide="wallet" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-xs text-gray-500 font-medium">Gasto Total</p>
+                        <p class="text-xl sm:text-2xl font-extrabold text-brand-900 mt-0.5" id="stat-total-spent">$0.00</p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-brand-100">
+                        <div class="w-9 h-9 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center mb-2">
+                            <i data-lucide="trending-up" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-xs text-gray-500 font-medium">Promedio / Compra</p>
+                        <p class="text-xl sm:text-2xl font-extrabold text-brand-900 mt-0.5" id="stat-avg-spent">$0.00</p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-brand-100">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-2">
+                            <i data-lucide="receipt" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-xs text-gray-500 font-medium">Compras Guardadas</p>
+                        <p class="text-xl sm:text-2xl font-extrabold text-brand-900 mt-0.5" id="stat-count">0</p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-brand-100">
+                        <div class="w-9 h-9 rounded-xl bg-fuchsia-100 text-fuchsia-600 flex items-center justify-center mb-2">
+                            <i data-lucide="award" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-xs text-gray-500 font-medium">Compra Más Alta</p>
+                        <p class="text-xl sm:text-2xl font-extrabold text-brand-900 mt-0.5" id="stat-max-spent">$0.00</p>
+                    </div>
+                </div>
+
+                <!-- Contenedor de gráficos -->
+                <div id="stats-charts-container" class="space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Gráfico 1: Evolución del gasto -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-brand-100">
+                            <h3 class="text-sm font-bold text-brand-900 mb-4">Evolución del Gasto por Compra</h3>
+                            <div class="relative h-64 w-full">
+                                <canvas id="chart-spending-evolution"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Gráfico 2: Top productos -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-brand-100">
+                            <h3 class="text-sm font-bold text-brand-900 mb-4">Productos con Mayor Gasto Acumulado</h3>
+                            <div class="relative h-64 w-full">
+                                <canvas id="chart-top-products"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Gráfico 3: Evolución de precio de un producto -->
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-brand-100">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                            <div>
+                                <h3 class="text-sm font-bold text-brand-900">Evolución de Precio Unitario por Producto</h3>
+                                <p class="text-xs text-gray-500">Selecciona un producto para ver cómo ha variado su precio</p>
+                            </div>
+                            <select id="stats-product-select" onchange="renderProductPriceChart()" class="px-3.5 py-2 rounded-xl border border-brand-200 text-sm bg-brand-50/50 font-medium text-brand-900 outline-none focus:border-brand-600">
+                                <option value="">Selecciona un producto...</option>
+                            </select>
+                        </div>
+                        <div class="relative h-64 w-full">
+                            <canvas id="chart-product-price"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="stats-empty" class="hidden bg-white rounded-2xl p-10 text-center border border-brand-100">
+                    <i data-lucide="bar-chart-2" class="w-12 h-12 text-brand-300 mx-auto mb-3"></i>
+                    <h3 class="font-bold text-brand-900">Aún no hay datos para graficar</h3>
+                    <p class="text-sm text-gray-500 mt-1">Guarda al menos una compra en la calculadora para ver tus estadísticas.</p>
+                </div>
+            </section>
+        </main>
+
+        <!-- BARRA DE NAVEGACIÓN INFERIOR (MÓVIL) -->
+        <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-brand-100 px-2 py-2 flex justify-around items-center z-30 shadow-[0_-4px_20px_rgba(76,29,149,0.08)]">
+            <button onclick="navigateTo('calculator')" data-nav="calculator" class="nav-btn-mobile flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-brand-600 font-semibold">
+                <i data-lucide="calculator" class="w-5 h-5"></i>
+                <span class="text-[11px]">Calcular</span>
+            </button>
+            <button onclick="navigateTo('history')" data-nav="history" class="nav-btn-mobile flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-gray-400">
+                <i data-lucide="history" class="w-5 h-5"></i>
+                <span class="text-[11px]">Historial</span>
+            </button>
+            <button onclick="navigateTo('compare')" data-nav="compare" class="nav-btn-mobile flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-gray-400">
+                <i data-lucide="git-compare" class="w-5 h-5"></i>
+                <span class="text-[11px]">Comparar</span>
+            </button>
+            <button onclick="navigateTo('stats')" data-nav="stats" class="nav-btn-mobile flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-gray-400">
+                <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                <span class="text-[11px]">Gráficos</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL DE CONFIRMACIÓN PERSONALIZADO (SIN alert/confirm)   -->
+    <!-- ========================================================= -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-950/60 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl fade-in">
+            <div class="w-12 h-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mb-4">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-900" id="confirm-title">¿Confirmar acción?</h3>
+            <p class="text-sm text-gray-500 mt-1" id="confirm-message">Esta acción no se puede deshacer.</p>
+            <div class="flex gap-3 mt-6">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-sm transition-colors">
+                    Cancelar
+                </button>
+                <button id="confirm-ok-btn" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition-colors">
+                    Eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- CONTENEDOR DE NOTIFICACIONES (TOASTS)                     -->
+    <!-- ========================================================= -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- ========================================================= -->
+    <!-- LÓGICA DE LA APLICACIÓN Y FIREBASE                        -->
+    <!-- ========================================================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { 
+            getAuth, 
+            signInWithEmailAndPassword, 
+            createUserWithEmailAndPassword, 
+            signInAnonymously,
+            signInWithCustomToken,
+            signOut, 
+            onAuthStateChanged 
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            addDoc, 
+            deleteDoc, 
+            doc, 
+            onSnapshot 
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        // =========================================================
+        // 1. CONFIGURACIÓN E INICIALIZACIÓN DE FIREBASE
+        // =========================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyB4BtX9R4r6OFLsdvI0NT4GxiPTYkvUc4M",
+            authDomain: "compramorada-c0f30.firebaseapp.com",
+            projectId: "compramorada-c0f30",
+            storageBucket: "compramorada-c0f30.firebasestorage.app",
+            messagingSenderId: "119388945246",
+            appId: "1:119388945246:web:547878cae0adf5a94f6dcf"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+            db = getFirestore(app);
+        } else {
+            console.warn("No se encontró configuración de Firebase. Modo local de respaldo.");
+        }
+
+        // =========================================================
+        // 5. SINCRONIZACIÓN CON FIRESTORE (users/{uid}/purchases)
+        // =========================================================
+        function subscribeToPurchases(uid) {
+            if (!db || !currentUser) return;
+            if (unsubscribePurchases) unsubscribePurchases();
+
+            const colRef = collection(db, 'users', uid, 'purchases');
+            unsubscribePurchases = onSnapshot(colRef, (snapshot) => {
+                const loaded = [];
+                snapshot.forEach((docSnap) => {
+                    loaded.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                // Ordenar en memoria: más recientes primero
+                loaded.sort((a, b) => {
+                    const dateDiff = (b.date || '').localeCompare(a.date || '');
+                    if (dateDiff !== 0) return dateDiff;
+                    return (b.createdAt || 0) - (a.createdAt || 0);
+                });
+                purchases = loaded;
+                
+                // Actualizar contador y vistas activas
+                document.getElementById('badge-history-desktop').textContent = purchases.length;
+                renderHistory();
+                populateCompareSelects();
+                renderStats();
+            }, (error) => {
+                console.error("Error escuchando compras:", error);
+                showToast('Error al sincronizar historial', 'error');
+            });
+        }
+
+        // =========================================================
+        // 6. NAVEGACIÓN ENTRE SECCIONES
+        // =========================================================
+        window.navigateTo = (sectionId) => {
+            document.querySelectorAll('.app-section').forEach(sec => sec.classList.add('hidden'));
+            const target = document.getElementById(`section-${sectionId}`);
+            if (target) target.classList.remove('hidden');
+
+            // Actualizar estilos de botones en escritorio
+            document.querySelectorAll('.nav-btn-desktop').forEach(btn => {
+                if (btn.dataset.nav === sectionId) {
+                    btn.className = 'nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all bg-brand-600 text-white shadow-md';
+                } else {
+                    btn.className = 'nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-brand-200 hover:bg-brand-800 hover:text-white';
+                }
+            });
+
+            // Actualizar estilos de botones en móvil
+            document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+                if (btn.dataset.nav === sectionId) {
+                    btn.className = 'nav-btn-mobile flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-brand-600 font-semibold bg-brand-50';
+                } else {
+                    btn.className = 'nav-btn-mobile flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-gray-400';
+                }
+            });
+
+            if (sectionId === 'stats') {
+                setTimeout(() => renderStats(), 50);
+            }
+            if (sectionId === 'compare') {
+                populateCompareSelects();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        // =========================================================
+        // 7. CALCULADORA DE COMPRAS
+        // =========================================================
+        const updateItemPreview = () => {
+            const qty = parseFloat(document.getElementById('item-qty').value) || 0;
+            const price = parseFloat(document.getElementById('item-price').value) || 0;
+            document.getElementById('item-preview-subtotal').textContent = formatMoney(qty * price);
+        };
+        document.getElementById('item-qty').addEventListener('input', updateItemPreview);
+        document.getElementById('item-price').addEventListener('input', updateItemPreview);
+
+        document.getElementById('add-item-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('item-name').value.trim();
+            const qty = parseFloat(document.getElementById('item-qty').value);
+            const unit = document.getElementById('item-unit').value;
+            const price = parseFloat(document.getElementById('item-price').value);
+
+            if (!name || isNaN(qty) || qty <= 0 || isNaN(price) || price < 0) {
+                showToast('Completa correctamente los datos del producto', 'error');
+                return;
+            }
+
+            currentItems.push({
+                id: Date.now() + Math.random(),
+                name,
+                qty,
+                unit,
+                price
+            });
+
+            // Limpiar formulario para el siguiente producto
+            document.getElementById('item-name').value = '';
+            document.getElementById('item-qty').value = '1';
+            document.getElementById('item-price').value = '';
+            document.getElementById('item-preview-subtotal').textContent = '$0.00';
+            document.getElementById('item-name').focus();
+
+            renderCalculatorList();
+        });
+
+        window.updateCalcItem = (index, field, value) => {
+            const num = parseFloat(value);
+            if (isNaN(num) || num < 0) return;
+            if (field === 'qty' && num <= 0) return;
+            currentItems[index][field] = num;
+            renderCalculatorList(false);
+        };
+
+        window.removeCalcItem = (index) => {
+            currentItems.splice(index, 1);
+            renderCalculatorList();
+        };
+
+        window.clearCalculator = () => {
+            currentItems = [];
+            document.getElementById('purchase-title').value = '';
+            document.getElementById('purchase-date').value = getTodayDate();
+            renderCalculatorList();
+            showToast('Calculadora limpiada', 'info');
+        };
+
+        window.loadExamplePurchase = () => {
+            document.getElementById('purchase-title').value = 'Supermercado (Ejemplo)';
+            document.getElementById('purchase-date').value = getTodayDate();
+            currentItems = [
+                { id: Date.now() + 1, name: 'Atún', qty: 3, unit: 'latas', price: 1.69 },
+                { id: Date.now() + 2, name: 'Harina', qty: 5, unit: 'paquetes', price: 1.09 }
+            ];
+            renderCalculatorList();
+            showToast('Ejemplo cargado: Total $10.52');
+        };
+
+        function renderCalculatorList(rebuildDOM = true) {
+            const total = currentItems.reduce((sum, item) => sum + (item.qty * item.price), 0);
+            document.getElementById('calc-total-display').textContent = formatMoney(total);
+            document.getElementById('calc-items-count').textContent = 
+                `${currentItems.length} ${currentItems.length === 1 ? 'producto agregado' : 'productos agregados'}`;
+
+            if (!rebuildDOM) {
+                // Solo actualizar subtotales inline para no perder el foco del input
+                currentItems.forEach((item, idx) => {
+                    const el = document.getElementById(`calc-sub-${idx}`);
+                    if (el) el.textContent = formatMoney(item.qty * item.price);
+                });
+                return;
+            }
+
+            const container = document.getElementById('calc-items-list');
+            if (currentItems.length === 0) {
+                container.innerHTML = `
+                    <div class="p-8 text-center">
+                        <i data-lucide="shopping-cart" class="w-10 h-10 text-brand-200 mx-auto mb-2"></i>
+                        <p class="text-sm font-medium text-gray-500">Tu carrito está vacío</p>
+                        <p class="text-xs text-gray-400 mt-0.5">Agrega productos arriba o toca "Cargar ejemplo"</p>
+                    </div>
+                `;
+                lucide.createIcons({ root: container });
+                return;
+            }
+
+            container.innerHTML = currentItems.map((item, idx) => {
+                const subtotal = item.qty * item.price;
+                return `
+                    <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-brand-50/40 transition-colors">
+                        <div class="flex-1 min-w-0">
+                            <p class="font-bold text-brand-900 truncate">${escapeHtml(item.name)}</p>
+                            <p class="text-xs text-gray-500">${item.qty} ${escapeHtml(item.unit)} × ${formatMoney(item.price)}</p>
+                        </div>
+                        <div class="flex items-center gap-2 sm:gap-3 flex-wrap sm:flex-nowrap">
+                            <div class="flex items-center gap-1 bg-brand-50 px-2 py-1 rounded-lg border border-brand-100">
+                                <span class="text-[11px] text-gray-500">Cant:</span>
+                                <input type="number" min="0.01" step="any" value="${item.qty}"
+                                    oninput="updateCalcItem(${idx}, 'qty', this.value)"
+                                    class="w-14 bg-transparent text-xs font-semibold text-brand-900 outline-none text-center">
+                            </div>
+                            <div class="flex items-center gap-1 bg-brand-50 px-2 py-1 rounded-lg border border-brand-100">
+                                <span class="text-[11px] text-gray-500">$</span>
+                                <input type="number" min="0" step="0.01" value="${item.price}"
+                                    oninput="updateCalcItem(${idx}, 'price', this.value)"
+                                    class="w-16 bg-transparent text-xs font-semibold text-brand-900 outline-none text-center">
+                            </div>
+                            <div class="min-w-[72px] text-right font-extrabold text-brand-700 text-sm" id="calc-sub-${idx}">
+                                ${formatMoney(subtotal)}
+                            </div>
+                            <button onclick="removeCalcItem(${idx})" class="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors" title="Eliminar producto">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons({ root: container });
+        }
+
+        window.savePurchase = async () => {
+            if (!currentUser || !db) {
+                showToast('Debes iniciar sesión para guardar compras', 'error');
+                return;
+            }
+            if (currentItems.length === 0) {
+                showToast('Agrega al menos un producto antes de guardar', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('btn-save-purchase');
+            btn.disabled = true;
+            btn.classList.add('opacity-70');
+
+            const title = document.getElementById('purchase-title').value.trim() || 'Compra General';
+            const date = document.getElementById('purchase-date').value || getTodayDate();
+            const total = Number(currentItems.reduce((sum, i) => sum + (i.qty * i.price), 0).toFixed(2));
+
+            const cleanItems = currentItems.map(i => ({
+                name: i.name,
+                qty: Number(i.qty),
+                unit: i.unit,
+                price: Number(i.price),
+                subtotal: Number((i.qty * i.price).toFixed(2))
+            }));
+
+            try {
+                const colRef = collection(db, 'users', currentUser.uid, 'purchases');
+                await addDoc(colRef, {
+                    title,
+                    date,
+                    total,
+                    items: cleanItems,
+                    createdAt: Date.now()
+                });
+                
+                currentItems = [];
+                document.getElementById('purchase-title').value = '';
+                document.getElementById('purchase-date').value = getTodayDate();
+                renderCalculatorList();
+                showToast('¡Compra guardada en tu historial!');
+            } catch (err) {
+                console.error("Error guardando compra:", err);
+                showToast('Error al guardar la compra', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-70');
+            }
+        };
+
+        // =========================================================
+        // 8. HISTORIAL DE COMPRAS
+        // =========================================================
+        window.renderHistory = () => {
+            const container = document.getElementById('history-list');
+            const queryText = (document.getElementById('history-search')?.value || '').toLowerCase().trim();
+
+            const filtered = purchases.filter(p => {
+                if (!queryText) return true;
+                const matchTitle = (p.title || '').toLowerCase().includes(queryText);
+                const matchDate = (p.date || '').includes(queryText);
+                const matchItem = (p.items || []).some(i => (i.name || '').toLowerCase().includes(queryText));
+                return matchTitle || matchDate || matchItem;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-10 text-center border border-brand-100">
+                        <i data-lucide="inbox" class="w-12 h-12 text-brand-200 mx-auto mb-3"></i>
+                        <h3 class="font-bold text-brand-900">${purchases.length === 0 ? 'No tienes compras guardadas' : 'Sin resultados'}</h3>
+                        <p class="text-sm text-gray-500 mt-1">
+                            ${purchases.length === 0 ? 'Usa la calculadora para registrar tu primera compra.' : 'Intenta con otra palabra clave.'}
+                        </p>
+                    </div>
+                `;
+                lucide.createIcons({ root: container });
+                return;
+            }
+
+            container.innerHTML = filtered.map(p => {
+                const itemsCount = (p.items || []).length;
+                return `
+                    <div class="bg-white rounded-2xl shadow-sm border border-brand-100 overflow-hidden transition-all">
+                        <div onclick="toggleHistoryDetail('${p.id}')" class="p-5 cursor-pointer hover:bg-brand-50/40 flex items-center justify-between gap-4">
+                            <div class="flex items-center gap-3.5 min-w-0">
+                                <div class="w-11 h-11 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center shrink-0">
+                                    <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="font-bold text-brand-900 truncate">${escapeHtml(p.title || 'Compra')}</h3>
+                                    <div class="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
+                                        <span>${p.date || ''}</span>
+                                        <span>•</span>
+                                        <span>${itemsCount} ${itemsCount === 1 ? 'artículo' : 'artículos'}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-3 shrink-0">
+                                <span class="text-lg font-extrabold text-brand-700">${formatMoney(p.total)}</span>
+                                <i data-lucide="chevron-down" id="chev-${p.id}" class="w-5 h-5 text-gray-400 transition-transform"></i>
+                            </div>
+                        </div>
+
+                        <!-- Detalle desplegable -->
+                        <div id="detail-${p.id}" class="hidden border-t border-brand-100 bg-brand-50/30 p-5 space-y-4">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-sm">
+                                    <thead>
+                                        <tr class="text-xs text-brand-700 uppercase border-b border-brand-200">
+                                            <th class="pb-2 font-semibold">Producto</th>
+                                            <th class="pb-2 font-semibold text-center">Cant.</th>
+                                            <th class="pb-2 font-semibold text-right">Precio Unit.</th>
+                                            <th class="pb-2 font-semibold text-right">Subtotal</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-brand-100">
+                                        ${(p.items || []).map(item => `
+                                            <tr>
+                                                <td class="py-2.5 font-medium text-gray-800">${escapeHtml(item.name)}</td>
+                                                <td class="py-2.5 text-center text-gray-600">${item.qty} ${escapeHtml(item.unit)}</td>
+                                                <td class="py-2.5 text-right text-gray-600">${formatMoney(item.price)}</td>
+                                                <td class="py-2.5 text-right font-bold text-brand-900">${formatMoney(item.qty * item.price)}</td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-brand-100">
+                                <button onclick="loadPurchaseAsTemplate('${p.id}')" class="px-4 py-2 rounded-xl bg-brand-100 hover:bg-brand-200 text-brand-800 text-xs font-semibold transition-colors flex items-center gap-1.5">
+                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                    <span>Reutilizar</span>
+                                </button>
+                                <button onclick="confirmDeletePurchase('${p.id}')" class="px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition-colors flex items-center gap-1.5">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    <span>Eliminar</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons({ root: container });
+        };
+
+        window.toggleHistoryDetail = (id) => {
+            const detail = document.getElementById(`detail-${id}`);
+            const chev = document.getElementById(`chev-${id}`);
+            if (!detail) return;
+            detail.classList.toggle('hidden');
+            chev.classList.toggle('rotate-180');
+        };
+
+        window.loadPurchaseAsTemplate = (id) => {
+            const p = purchases.find(x => x.id === id);
+            if (!p) return;
+            document.getElementById('purchase-title').value = p.title || '';
+            document.getElementById('purchase-date').value = getTodayDate();
+            currentItems = (p.items || []).map(i => ({
+                id: Date.now() + Math.random(),
+                name: i.name,
+                qty: i.qty,
+                unit: i.unit,
+                price: i.price
+            }));
+            renderCalculatorList();
+            navigateTo('calculator');
+            showToast('Compra cargada como plantilla');
+        };
+
+        window.confirmDeletePurchase = (id) => {
+            openConfirmModal(
+                'Eliminar compra',
+                '¿Estás seguro de que deseas eliminar esta compra de tu historial? Esta acción no se puede deshacer.',
+                async () => {
+                    if (!currentUser || !db) return;
+                    try {
+                        await deleteDoc(doc(db, 'users', currentUser.uid, 'purchases', id));
+                        showToast('Compra eliminada', 'info');
+                    } catch (err) {
+                        console.error("Error eliminando:", err);
+                        showToast('No se pudo eliminar la compra', 'error');
+                    }
+                }
+            );
+        };
+
+        // =========================================================
+        // 9. COMPARADOR DE COMPRAS
+        // =========================================================
+        function populateCompareSelects() {
+            const selA = document.getElementById('compare-select-a');
+            const selB = document.getElementById('compare-select-b');
+            const prevA = selA.value;
+            const prevB = selB.value;
+
+            const options = '<option value="">Selecciona una compra...</option>' + 
+                purchases.map(p => `<option value="${p.id}">${p.date} — ${escapeHtml(p.title)} (${formatMoney(p.total)})</option>`).join('');
+
+            selA.innerHTML = options;
+            selB.innerHTML = options;
+
+            if (purchases.some(p => p.id === prevA)) selA.value = prevA;
+            else if (purchases.length >= 2) selA.value = purchases[1].id;
+
+            if (purchases.some(p => p.id === prevB)) selB.value = prevB;
+            else if (purchases.length >= 1) selB.value = purchases[0].id;
+
+            renderComparison();
+        }
+
+        window.renderComparison = () => {
+            const container = document.getElementById('compare-results');
+            const idA = document.getElementById('compare-select-a').value;
+            const idB = document.getElementById('compare-select-b').value;
+
+            if (purchases.length < 2) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-10 text-center border border-brand-100">
+                        <i data-lucide="git-compare" class="w-12 h-12 text-brand-200 mx-auto mb-3"></i>
+                        <h3 class="font-bold text-brand-900">Necesitas al menos 2 compras</h3>
+                        <p class="text-sm text-gray-500 mt-1">Guarda dos o más compras en tu historial para poder compararlas.</p>
+                    </div>
+                `;
+                lucide.createIcons({ root: container });
+                return;
+            }
+
+            if (!idA || !idB) {
+                container.innerHTML = `<p class="text-center text-sm text-gray-500 py-8">Selecciona dos compras arriba para ver la comparación.</p>`;
+                return;
+            }
+
+            const pA = purchases.find(x => x.id === idA);
+            const pB = purchases.find(x => x.id === idB);
+            if (!pA || !pB) return;
+
+            const diff = pB.total - pA.total;
+            const pct = pA.total > 0 ? ((diff / pA.total) * 100) : 0;
+            const isHigher = diff > 0;
+            const isEqual = Math.abs(diff) < 0.005;
+
+            const diffBadgeClass = isEqual 
+                ? 'bg-gray-100 text-gray-700' 
+                : isHigher 
+                    ? 'bg-rose-100 text-rose-700' 
+                    : 'bg-emerald-100 text-emerald-700';
+
+            const diffText = isEqual 
+                ? 'Sin variación ($0.00)' 
+                : `${isHigher ? '+' : ''}${formatMoney(diff)} (${isHigher ? '+' : ''}${pct.toFixed(1)}%)`;
+
+            // Emparejar productos por nombre normalizado
+            const mapA = new Map();
+            (pA.items || []).forEach(i => mapA.set(i.name.trim().toLowerCase(), i));
+            const mapB = new Map();
+            (pB.items || []).forEach(i => mapB.set(i.name.trim().toLowerCase(), i));
+
+            const common = [];
+            const onlyA = [];
+            const onlyB = [];
+
+            mapA.forEach((itemA, key) => {
+                if (mapB.has(key)) {
+                    common.push({ itemA, itemB: mapB.get(key) });
+                } else {
+                    onlyA.push(itemA);
+                }
+            });
+            mapB.forEach((itemB, key) => {
+                if (!mapA.has(key)) onlyB.push(itemB);
+            });
+
+            container.innerHTML = `
+                <!-- Resumen de totales -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white rounded-2xl p-5 border border-brand-100 shadow-sm">
+                        <p class="text-xs font-semibold text-gray-400 uppercase">Compra A</p>
+                        <p class="font-bold text-brand-900 truncate mt-0.5">${escapeHtml(pA.title)}</p>
+                        <p class="text-xs text-gray-500">${pA.date}</p>
+                        <p class="text-2xl font-extrabold text-brand-700 mt-2">${formatMoney(pA.total)}</p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-brand-100 shadow-sm flex flex-col justify-center items-center text-center">
+                        <p class="text-xs font-semibold text-gray-400 uppercase mb-2">Diferencia (B vs A)</p>
+                        <span class="px-4 py-2 rounded-full font-extrabold text-sm ${diffBadgeClass}">
+                            ${diffText}
+                        </span>
+                        <p class="text-xs text-gray-500 mt-2">
+                            ${isEqual ? 'Gastaste exactamente lo mismo' : isHigher ? 'El gasto aumentó en Compra B' : 'Ahorraste dinero en Compra B'}
+                        </p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-brand-100 shadow-sm">
+                        <p class="text-xs font-semibold text-gray-400 uppercase">Compra B</p>
+                        <p class="font-bold text-brand-900 truncate mt-0.5">${escapeHtml(pB.title)}</p>
+                        <p class="text-xs text-gray-500">${pB.date}</p>
+                        <p class="text-2xl font-extrabold text-brand-700 mt-2">${formatMoney(pB.total)}</p>
+                    </div>
+                </div>
+
+                <!-- Tabla de productos coincidentes -->
+                <div class="bg-white rounded-2xl shadow-sm border border-brand-100 overflow-hidden">
+                    <div class="px-5 py-4 border-b border-brand-100 bg-brand-50/50">
+                        <h3 class="text-sm font-bold text-brand-900">Productos en Común (${common.length})</h3>
+                    </div>
+                    ${common.length === 0 ? `
+                        <p class="p-6 text-center text-sm text-gray-500">No hay productos con el mismo nombre entre ambas compras.</p>
+                    ` : `
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead>
+                                    <tr class="text-xs text-brand-700 uppercase bg-brand-50/30 border-b border-brand-100">
+                                        <th class="px-5 py-3">Producto</th>
+                                        <th class="px-4 py-3 text-right">Precio A</th>
+                                        <th class="px-4 py-3 text-right">Precio B</th>
+                                        <th class="px-5 py-3 text-right">Variación Unit.</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-brand-100">
+                                    ${common.map(({ itemA, itemB }) => {
+                                        const pDiff = itemB.price - itemA.price;
+                                        const pCls = Math.abs(pDiff) < 0.005 ? 'text-gray-500' : pDiff > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600 font-bold';
+                                        return `
+                                            <tr>
+                                                <td class="px-5 py-3">
+                                                    <p class="font-bold text-gray-800">${escapeHtml(itemB.name)}</p>
+                                                    <p class="text-xs text-gray-400">Cant: ${itemA.qty} ${escapeHtml(itemA.unit)} → ${itemB.qty} ${escapeHtml(itemB.unit)}</p>
+                                                </td>
+                                                <td class="px-4 py-3 text-right text-gray-600">${formatMoney(itemA.price)}</td>
+                                                <td class="px-4 py-3 text-right font-semibold text-brand-900">${formatMoney(itemB.price)}</td>
+                                                <td class="px-5 py-3 text-right ${pCls}">
+                                                    ${Math.abs(pDiff) < 0.005 ? 'Igual' : (pDiff > 0 ? '+' : '') + formatMoney(pDiff)}
+                                                </td>
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `}
+                </div>
+
+                <!-- Productos exclusivos -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-white rounded-2xl p-5 border border-brand-100 shadow-sm">
+                        <h4 class="text-xs font-bold text-brand-700 uppercase mb-3">Solo en Compra A (${onlyA.length})</h4>
+                        ${onlyA.length === 0 ? '<p class="text-xs text-gray-400">Ninguno</p>' : `
+                            <ul class="space-y-2 text-sm">
+                                ${onlyA.map(i => `<li class="flex justify-between"><span>${escapeHtml(i.name)} (${i.qty} ${escapeHtml(i.unit)})</span><strong class="text-brand-900">${formatMoney(i.qty * i.price)}</strong></li>`).join('')}
+                            </ul>
+                        `}
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-brand-100 shadow-sm">
+                        <h4 class="text-xs font-bold text-brand-700 uppercase mb-3">Solo en Compra B (${onlyB.length})</h4>
+                        ${onlyB.length === 0 ? '<p class="text-xs text-gray-400">Ninguno</p>' : `
+                            <ul class="space-y-2 text-sm">
+                                ${onlyB.map(i => `<li class="flex justify-between"><span>${escapeHtml(i.name)} (${i.qty} ${escapeHtml(i.unit)})</span><strong class="text-brand-900">${formatMoney(i.qty * i.price)}</strong></li>`).join('')}
+                            </ul>
+                        `}
+                    </div>
+                </div>
+            `;
+            lucide.createIcons({ root: container });
+        };
+
+        // =========================================================
+        // 10. GRÁFICOS Y ESTADÍSTICAS (CHART.JS)
+        // =========================================================
+        window.renderStats = () => {
+            const count = purchases.length;
+            const totalSpent = purchases.reduce((sum, p) => sum + (Number(p.total) || 0), 0);
+            const avgSpent = count > 0 ? totalSpent / count : 0;
+            const maxSpent = count > 0 ? Math.max(...purchases.map(p => Number(p.total) || 0)) : 0;
+
+            document.getElementById('stat-total-spent').textContent = formatMoney(totalSpent);
+            document.getElementById('stat-avg-spent').textContent = formatMoney(avgSpent);
+            document.getElementById('stat-count').textContent = count;
+            document.getElementById('stat-max-spent').textContent = formatMoney(maxSpent);
+
+            const chartsBox = document.getElementById('stats-charts-container');
+            const emptyBox = document.getElementById('stats-empty');
+
+            if (count === 0) {
+                chartsBox.classList.add('hidden');
+                emptyBox.classList.remove('hidden');
+                return;
+            }
+            chartsBox.classList.remove('hidden');
+            emptyBox.classList.add('hidden');
+
+            // 1) Gráfico de Evolución del Gasto (orden cronológico ascendente)
+            const chronological = [...purchases].reverse();
+            const ctxEvo = document.getElementById('chart-spending-evolution').getContext('2d');
+            if (chartEvolution) chartEvolution.destroy();
+            chartEvolution = new Chart(ctxEvo, {
+                type: 'line',
+                data: {
+                    labels: chronological.map(p => p.date || p.title),
+                    datasets: [{
+                        label: 'Total ($)',
+                        data: chronological.map(p => p.total),
+                        borderColor: '#7C3AED',
+                        backgroundColor: 'rgba(124, 58, 237, 0.15)',
+                        borderWidth: 3,
+                        pointBackgroundColor: '#4C1D95',
+                        pointRadius: 5,
+                        fill: true,
+                        tension: 0.35
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { callback: v => '$' + v } }
+                    }
+                }
+            });
+
+            // 2) Gráfico Top Productos por gasto acumulado
+            const productTotals = new Map();
+            const productDisplayNames = new Map();
+            purchases.forEach(p => {
+                (p.items || []).forEach(i => {
+                    const key = (i.name || '').trim().toLowerCase();
+                    if (!key) return;
+                    if (!productDisplayNames.has(key)) productDisplayNames.set(key, i.name.trim());
+                    productTotals.set(key, (productTotals.get(key) || 0) + (i.qty * i.price));
+                });
+            });
+
+            const sortedProducts = [...productTotals.entries()]
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 6);
+
+            const ctxTop = document.getElementById('chart-top-products').getContext('2d');
+            if (chartTopProducts) chartTopProducts.destroy();
+            chartTopProducts = new Chart(ctxTop, {
+                type: 'bar',
+                data: {
+                    labels: sortedProducts.map(([k]) => productDisplayNames.get(k)),
+                    datasets: [{
+                        label: 'Gasto acumulado ($)',
+                        data: sortedProducts.map(([, val]) => Number(val.toFixed(2))),
+                        backgroundColor: ['#4C1D95', '#6D28D9', '#7C3AED', '#8B5CF6', '#A78BFA', '#C4B5FD'],
+                        borderRadius: 8,
+                        maxBarThickness: 44
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { callback: v => '$' + v } }
+                    }
+                }
+            });
+        };
+
+        // Utilidad de seguridad para escapar HTML
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Inicializar iconos de Lucide al cargar
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
